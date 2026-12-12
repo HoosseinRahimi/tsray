@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- `tsray diff --fail-on` now rejects unknown gate names with a usage error listing the valid
+  gates (`cycles`, `breaking_api`, `dead_code`, `untested_hotspots`) instead of silently
+  ignoring typos and passing the CI check.
+
 ### Changed
 
 - Release workflow now stages npm packages for maintainer 2FA approval instead of publishing

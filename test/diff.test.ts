@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { diffMarkdown, prepareBaseWorktree, runArchitecturalDiff } from "../src/cli/diff.js";
+import { UsageError } from "../src/cli/command-context.js";
 import { TsReactIndexer } from "../src/index/indexer.js";
 import { DualCacheStore } from "../src/cache/store.js";
 
@@ -36,6 +37,17 @@ function write(repo: string, relative: string, content: string): void {
 }
 
 describe("architectural diff", () => {
+  it("rejects unknown --fail-on gate names before touching the repository", () => {
+    const target = path.join(os.tmpdir(), "tsray-diff-missing-target");
+    expect(() => runArchitecturalDiff(target, "HEAD", ["cycle"])).toThrow(UsageError);
+    expect(() => runArchitecturalDiff(target, "HEAD", ["cycle"])).toThrow(
+      "Unknown --fail-on gate: cycle. Valid gates: cycles, breaking_api, dead_code, untested_hotspots"
+    );
+    expect(() => runArchitecturalDiff(target, "HEAD", ["cycles", "breaking-api"])).toThrow(
+      "Unknown --fail-on gate: breaking-api."
+    );
+  });
+
   it("does not mirror head-only workspace packages into the base worktree", () => {
     const repo = fs.mkdtempSync(path.join(os.tmpdir(), "tsray-diff-link-test-"));
     const worktree = fs.mkdtempSync(path.join(os.tmpdir(), "tsray-diff-link-worktree-"));

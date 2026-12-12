@@ -6,6 +6,7 @@ import type { IndexerOptions } from "../../index/indexer.js";
 import { ReadOnlyProjectCacheStore, resolveDbPaths } from "../../cache/store.js";
 import { getDeadCode, getHotspots } from "../../index/queries.js";
 import { toPosix } from "../../util/paths.js";
+import { UsageError } from "../command-context.js";
 import { byFile } from "./compare.js";
 import { cycleKey, git } from "./git.js";
 import { metricsOf, summaryOf } from "./snapshot.js";
@@ -15,12 +16,33 @@ import {
   prepareBaseWorktree,
 } from "./worktree.js";
 
+export const DIFF_FAIL_ON_GATES = [
+  "cycles",
+  "breaking_api",
+  "dead_code",
+  "untested_hotspots",
+] as const;
+
+export type DiffFailOnGate = (typeof DIFF_FAIL_ON_GATES)[number];
+
+function assertKnownGates(gates: string[]): void {
+  const unknown = gates.filter(
+    (gate) => !(DIFF_FAIL_ON_GATES as readonly string[]).includes(gate)
+  );
+  if (unknown.length === 0) return;
+  throw new UsageError(
+    `Unknown --fail-on gate${unknown.length === 1 ? "" : "s"}: ${unknown.join(", ")}. ` +
+      `Valid gates: ${DIFF_FAIL_ON_GATES.join(", ")}`
+  );
+}
+
 export function runArchitecturalDiff(
   repoPath: string,
   baseRef: string,
   failOnGates: string[],
   indexerOptions: IndexerOptions = {}
 ): DiffResult {
+  assertKnownGates(failOnGates);
   const headIndexer = new TsReactIndexer(repoPath, indexerOptions);
   const seedPath = resolveDbPaths(headIndexer.root, headIndexer.projectId, process.env.TSRAY_DB).workingPath;
   const seed = process.env.TSRAY_DIFF_SEED !== "0" && seedPath !== ":memory:"
